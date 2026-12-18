@@ -259,6 +259,11 @@
   .drawer__foot{padding:20px 24px;border-top:1px solid var(--line)}
   .drawer__foot p{font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:14px}
   .drawer__foot .btn{width:100%}
+  .order{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .order input,.order select{font:inherit;font-size:13px;padding:11px 12px;border:1px solid var(--line);background:var(--white);border-radius:0;min-width:0}
+  .order input[name=nombre]{grid-column:1/-1}
+  .order p,.order .btn{grid-column:1/-1}
+  .order p{margin:4px 0 6px}
 
   .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:var(--ink);color:var(--white);font-size:12px;letter-spacing:.06em;padding:12px 20px;opacity:0;transition:all .3s;z-index:80;pointer-events:none}
   .toast.show{opacity:1;transform:translate(-50%,0)}
@@ -600,8 +605,17 @@
   </div>
   <div class="drawer__body" id="cartBody"></div>
   <div class="drawer__foot">
-    <p>Tu pedido se envía por WhatsApp. Te confirmamos disponibilidad, precio total y envío antes de despachar. Pagas contraentrega.</p>
-    <button class="btn btn--dark" id="checkout">Pedir por WhatsApp</button>
+    <form class="order" id="orderForm" autocomplete="on">
+      <input name="nombre" type="text" required maxlength="60" placeholder="Tu nombre" autocomplete="name">
+      <input name="ciudad" type="text" required maxlength="60" placeholder="Ciudad de envío" autocomplete="address-level2">
+      <select name="pago" aria-label="Forma de pago">
+        <option value="Contraentrega">Contraentrega</option>
+        <option value="Anticipado">Pago anticipado</option>
+      </select>
+      <input class="foot__trap" type="text" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <p>Tu pedido se envía por WhatsApp. Te confirmamos disponibilidad, precio total y envío antes de despachar.</p>
+      <button class="btn btn--dark" id="checkout" type="submit">Pedir por WhatsApp</button>
+    </form>
   </div>
 </aside>
 
@@ -686,8 +700,9 @@ const WA = '573004514469';
 /* Pega aquí los enlaces completos de tus perfiles, entre las comillas */
 const SOCIAL_LINKS = {tiktok:'https://www.tiktok.com/@enzo_rsr_', instagram:'https://www.instagram.com/la.heine.store/'};
 
-/* Correos de "Entérate primero": pega aquí la URL de tu Google Apps Script (ver guardar-correos) */
-const SUBS_URL = '';
+/* Hoja de Google (correos de "Entérate primero" + registro de pedidos y aviso en tu Calendar).
+   Pega aquí la URL de tu Google Apps Script (ver apps-script/codigo.gs) */
+const SHEET_URL = '';
 
 /* Guía de tallas APROXIMADA: ajústala con las medidas reales de tus prendas.
    letra y jean: [peso máximo en kg, talla]. alto: desde esta estatura se sugiere una talla más arriba. */
@@ -1157,11 +1172,25 @@ $('#cartBtn').onclick = openCart;
 $('#closeCart').onclick = closeCart;
 $('#overlay').onclick = closeCart;
 
-$('#checkout').onclick = () => {
+$('#orderForm').onsubmit = e => {
+  e.preventDefault();
   if(!cart.length){ toast('Agrega al menos una prenda'); return; }
+  const f = e.target;
+  if(f.web.value) return;
+  const nombre = f.nombre.value.trim(), ciudad = f.ciudad.value.trim(), pago = f.pago.value;
+  const codigo = 'LHS-' + Date.now().toString(36).slice(-5).toUpperCase();
   const lines = cart.map(l => `• ${byId(l.id).name} — Talla ${l.size} x${l.qty}${byId(l.id).price ? ' · ' + fmt(byId(l.id).price * l.qty) : ''}`).join('\n');
-  const msg = `Hola LA HEINE STORE, quiero hacer este pedido:\n${lines}\n\n¿Me confirman disponibilidad y total con envío?`;
+  const total = cart.reduce((a,l) => a + (byId(l.id).price || 0) * l.qty, 0);
+  const sinPrecio = cart.some(l => !byId(l.id).price);
+  const msg = `Hola LA HEINE STORE, quiero hacer este pedido (${codigo}):\n${lines}\n` +
+    (total ? `\nSubtotal: ${fmt(total)}${sinPrecio ? ' + prendas por cotizar' : ''}` : '') +
+    `\nNombre: ${nombre}\nCiudad: ${ciudad}\nPago: ${pago}\n\n¿Me confirman disponibilidad y total con envío?`;
   window.open(`https://wa.me/${WA}?text=${encodeURIComponent(msg)}`, '_blank');
+  if(SHEET_URL){
+    const items = cart.map(l => `${byId(l.id).name} T${l.size} x${l.qty}`).join(', ');
+    const unidades = cart.reduce((a,l) => a + l.qty, 0);
+    fetch(SHEET_URL, {method:'POST', mode:'no-cors', keepalive:true, body:new URLSearchParams({tipo:'pedido', codigo, nombre, ciudad, pago, items, unidades, total})}).catch(() => {});
+  }
 };
 
 /* ---------- Esto es La Heine: muestra lifestyle-1.jpg, lifestyle-2.jpg... ---------- */
@@ -1214,10 +1243,10 @@ $('#newsForm').onsubmit = async e => {
   e.preventDefault();
   const f = e.target, b = f.querySelector('button');
   if(f.web.value) return;
-  if(!SUBS_URL){ toast('Falta conectar la hoja de correos'); return; }
+  if(!SHEET_URL){ toast('Falta conectar la hoja de correos'); return; }
   b.disabled = true;
   try {
-    const r = await fetch(SUBS_URL, {method:'POST', body:new URLSearchParams({correo:f.correo.value.trim(), acepta:f.acepta.checked ? 'si' : 'no'})});
+    const r = await fetch(SHEET_URL, {method:'POST', body:new URLSearchParams({tipo:'correo', correo:f.correo.value.trim(), acepta:f.acepta.checked ? 'si' : 'no'})});
     const {estado} = await r.json();
     toast(estado === 'ok' ? '¡Listo! Te avisaremos de lo nuevo.' : estado === 'repetido' ? 'Ese correo ya está suscrito.' : 'Revisa tu correo e intenta de nuevo.');
     if(estado !== 'invalido') f.reset();

@@ -1,0 +1,10 @@
+# LA HEINE STORE · Tienda online
+
+Streetwear de marcas nacionales · San Andresito de la 38, Bogotá.
+Catálogo y carrito en la web; el pedido se cierra por WhatsApp (300 451 4469).
+
+- `index.html`: toda la página (productos en la lista `PRODUCTOS` dentro del archivo).
+- `fotos/`: fotos de productos (`nombre-1.jpg`, `nombre-2.jpg`…; la 2 sale al pasar el cursor).
+- `guardar-correos/apps-script.gs`: guarda en Google Sheets los correos de "Entérate primero".
+
+Publicada con GitHub Pages desde la rama `main`.

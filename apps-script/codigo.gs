@@ -57,6 +57,8 @@ function guardarCorreo(p) {
 function guardarPedido(p) {
   const limpio = (v, max) => String(v || '').replace(/^[=+\-@]+/, '').trim().slice(0, max);
   const codigo = limpio(p.codigo, 20), nombre = limpio(p.nombre, 60), ciudad = limpio(p.ciudad, 60);
+  const celular = String(p.celular || '').replace(/\D/g, '').slice(0, 10), correo = limpio(p.correo, 120).toLowerCase();
+  const depto = limpio(p.depto, 40), direccion = limpio(p.direccion, 120), barrio = limpio(p.barrio, 60), indicaciones = limpio(p.indicaciones, 160);
   const pago = p.pago === 'Anticipado' ? 'Anticipado' : 'Contraentrega';
   const items = limpio(p.items, 600);
   const unidades = Math.max(0, Math.min(99, parseInt(p.unidades, 10) || 0));
@@ -64,14 +66,14 @@ function guardarPedido(p) {
   if (!codigo || !nombre || !items) return responder('invalido');
 
   const despacho = proximoDespacho(new Date());
-  const hoja = hojaCon('Pedidos', ['Fecha', 'Código', 'Cliente', 'Ciudad', 'Pago', 'Prendas', 'Unidades', 'Subtotal web', 'Canal', 'Estado', 'Despachar el', 'Guía Inter Rapidísimo', 'Notas']);
-  hoja.appendRow([new Date(), codigo, nombre, ciudad, pago, items, unidades, total || '', 'Web', ESTADOS[0], despacho, '', '']);
+  const hoja = hojaCon('Pedidos', ['Fecha', 'Código', 'Cliente', 'Celular', 'Correo', 'Dirección', 'Barrio', 'Indicaciones', 'Ciudad', 'Departamento', 'Pago', 'Prendas', 'Unidades', 'Subtotal web', 'Canal', 'Estado', 'Despachar el', 'Guía transportadora', 'Notas']);
+  hoja.appendRow([new Date(), codigo, nombre, "'" + celular, correo, direccion, barrio, indicaciones, ciudad, depto, pago, items, unidades, total || '', 'Web', ESTADOS[0], despacho, '', '']);
   const fila = hoja.getLastRow();
-  hoja.getRange(fila, 10).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(ESTADOS, true).build());
-  hoja.getRange(fila, 8).setNumberFormat('$#,##0');
-  hoja.getRange(fila, 11).setNumberFormat('dd/mm/yyyy');
+  hoja.getRange(fila, 16).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(ESTADOS, true).build());
+  hoja.getRange(fila, 14).setNumberFormat('$#,##0');
+  hoja.getRange(fila, 17).setNumberFormat('dd/mm/yyyy');
 
-  agregarAlCalendar(despacho, `• ${codigo} · ${nombre} (${ciudad}) · ${pago}\n   ${items}${total ? ' · $' + total.toLocaleString('es-CO') : ''}`);
+  agregarAlCalendar(despacho, `• ${codigo} · ${nombre} · ${celular} · ${pago}\n   ${direccion}, ${barrio}${indicaciones ? ' (' + indicaciones + ')' : ''} · ${ciudad}, ${depto}\n   ${items}${total ? ' · $' + total.toLocaleString('es-CO') : ''}`);
   return responder('ok');
 }
 
@@ -121,5 +123,5 @@ function responder(estado) {
 
 /* Prueba manual desde el editor: selecciona "probarPedido" y dale Ejecutar */
 function probarPedido() {
-  guardarPedido({ codigo: 'LHS-PRUEBA', nombre: 'Prueba', ciudad: 'Bogotá', pago: 'Contraentrega', items: 'Baggy Carpenter Azul Clásico T32 x1', unidades: '1', total: '139900' });
+  guardarPedido({ codigo: 'LHS-PRUEBA', nombre: 'Prueba', celular: '3001234567', correo: 'prueba@correo.com', direccion: 'Calle 1 # 2-3', barrio: 'Centro', indicaciones: 'Apto 101', ciudad: 'Bogotá', depto: 'Cundinamarca', pago: 'Contraentrega', items: 'Baggy Carpenter Azul Clásico T32 x1', unidades: '1', total: '139900' });
 }

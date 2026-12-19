@@ -692,6 +692,28 @@ const COVERS = {
 };</script>
 
 <script>
+/* Hoja de Google: correos, pedidos (con aviso en tu Calendar) e INVENTARIO.
+   Pega aquí la URL de tu Google Apps Script (ver apps-script/codigo.gs) */
+const SHEET_URL = '';
+
+/* Carga el inventario de la hoja antes de mostrar la tienda. Si la hoja no responde,
+   usa la última copia guardada en el navegador o, si no hay, la lista REFS de abajo. */
+window.SHEET_REFS = null;
+(function(){
+  const start = () => { if(start.done) return; start.done = true;
+    const app = document.getElementById('app'), sc = document.createElement('script');
+    sc.textContent = app.textContent; document.body.appendChild(sc); };
+  try { const c = JSON.parse(localStorage.getItem('lhs-inv') || 'null'); if(c && Array.isArray(c.refs)) window.SHEET_REFS = c.refs; } catch(e) {}
+  if(!SHEET_URL){ document.addEventListener('DOMContentLoaded', start); return; }
+  const ctrl = new AbortController(), t = setTimeout(() => { ctrl.abort(); }, 4000);
+  fetch(SHEET_URL + '?inventario=1', {signal: ctrl.signal})
+    .then(r => r.json())
+    .then(d => { if(d && Array.isArray(d.refs)){ window.SHEET_REFS = d.refs; try { localStorage.setItem('lhs-inv', JSON.stringify({t: Date.now(), refs: d.refs})); } catch(e) {} } })
+    .catch(() => {})
+    .finally(() => { clearTimeout(t); document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', start) : start(); });
+})();
+</script>
+<script type="text/plain" id="app">
 /* =========================================================
    FOTOS — guárdalas en la carpeta "fotos", junto a este archivo, en .jpg:
      portada-1.jpg, portada-2.jpg, portada-3.jpg      → portada (horizontales)
@@ -718,9 +740,6 @@ const WA = '573004514469';
 /* Pega aquí los enlaces completos de tus perfiles, entre las comillas */
 const SOCIAL_LINKS = {tiktok:'https://www.tiktok.com/@enzo_rsr_', instagram:'https://www.instagram.com/la.heine.store/'};
 
-/* Hoja de Google (correos de "Entérate primero" + registro de pedidos y aviso en tu Calendar).
-   Pega aquí la URL de tu Google Apps Script (ver apps-script/codigo.gs) */
-const SHEET_URL = '';
 
 /* Guía de tallas APROXIMADA: ajústala con las medidas reales de tus prendas.
    letra y jean: [peso máximo en kg, talla]. alto: desde esta estatura se sugiere una talla más arriba. */
@@ -785,12 +804,16 @@ const STYLES = [
    desc:'Jean corto de corte amplio. Para los días de calor, con camiseta oversize y medias altas.'},
 ];
 
-/* ↓↓↓ Aquí van los productos reales: cada color y cada diseño */
-const REFS = [
+/* ↓↓↓ Productos reales: cada color y cada diseño.
+   Si la hoja de Google está conectada, la lista sale de la pestaña "Inventario" y esta queda solo de respaldo. */
+const CODE_REFS = [
   {id:'baggy-carpenter-azul', style:'baggy', name:'Baggy Carpenter Azul Clásico', color:'#7f97b3', price:139900, sizes:T('28','30','32','34'),
    desc:'Baggy tipo carpenter en azul clásico de denim, con un lavado desgastado que le da carácter desde el primer día. Trae los detalles del pantalón de trabajo de siempre: bolsillo lateral y tira martillera en la pierna. Bota ancha y caída suelta de la cadera al tobillo; con una camiseta boxy o un hoodie oversize, el fit está listo.'},
 ];
 
+const REFS = (window.SHEET_REFS || CODE_REFS).map(r => r.style === 'accesorios'
+  ? {icon:'g-acc', color:'#333', ...r, style:undefined, type:'accesorios', sizes:r.sizes && r.sizes.length ? r.sizes : T('Única')}
+  : r);
 const styleOf = id => STYLES.find(s => s.id === id);
 const PRODUCTS = [
   ...REFS.map(r => { const s = styleOf(r.style) || {}; return {tag:'Nuevo', price:null, icon:s.icon, color:(s.colors||[])[0], type:s.type, sizes:s.sizes, desc:s.desc, ...r}; }),
@@ -1223,7 +1246,7 @@ $('#orderForm').onsubmit = e => {
   if(SHEET_URL){
     const items = cart.map(l => `${byId(l.id).name} T${l.size} x${l.qty}`).join(', ');
     const unidades = cart.reduce((a,l) => a + l.qty, 0);
-    fetch(SHEET_URL, {method:'POST', mode:'no-cors', keepalive:true, body:new URLSearchParams({tipo:'pedido', codigo, nombre, celular, correo, ciudad, depto, entrega, cedula, oficina, direccion, barrio, indicaciones, pago, items, unidades, total})}).catch(() => {});
+    fetch(SHEET_URL, {method:'POST', mode:'no-cors', keepalive:true, body:new URLSearchParams({tipo:'pedido', detalle: JSON.stringify(cart.map(l => ({id:l.id, talla:l.size, cant:l.qty, precio:byId(l.id).price || 0}))), codigo, nombre, celular, correo, ciudad, depto, entrega, cedula, oficina, direccion, barrio, indicaciones, pago, items, unidades, total})}).catch(() => {});
   }
 };
 

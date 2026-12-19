@@ -1108,6 +1108,12 @@ function setupGallery(p){
   });
   (p.demo ? Promise.resolve(0) : eachPhoto(p.id, src => add(`<img src="${src}" alt="">`))).then(n => {
     if(!n){ add(garment(p)); add(`<span class="ph ph--2">${garment(p)}</span>`); }
+    if(p.demo) return;
+    /* Tabla de medidas, siempre de última: fotos/medidas-ID.jpg (de ese modelo) o fotos/medidas-CORTE.jpg (de todo el corte) */
+    const tries = [`fotos/medidas-${p.id}.jpg`, p.style && `fotos/medidas-${p.style}.jpg`].filter(Boolean);
+    const next = () => { const src = tries.shift(); if(!src) return;
+      const im = new Image(); im.onload = () => add(`<img src="${src}" alt="Tabla de medidas de ${p.name}">`); im.onerror = next; im.src = src; };
+    next();
   });
 }
 $('#closeModal').onclick = closeModal;

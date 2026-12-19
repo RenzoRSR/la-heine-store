@@ -59,6 +59,8 @@ function guardarPedido(p) {
   const codigo = limpio(p.codigo, 20), nombre = limpio(p.nombre, 60), ciudad = limpio(p.ciudad, 60);
   const celular = String(p.celular || '').replace(/\D/g, '').slice(0, 10), correo = limpio(p.correo, 120).toLowerCase();
   const depto = limpio(p.depto, 40), direccion = limpio(p.direccion, 120), barrio = limpio(p.barrio, 60), indicaciones = limpio(p.indicaciones, 160);
+  const entrega = p.entrega === 'Oficina' ? 'Oficina' : 'Domicilio';
+  const cedula = String(p.cedula || '').replace(/\D/g, '').slice(0, 12), oficina = limpio(p.oficina, 120);
   const pago = p.pago === 'Anticipado' ? 'Anticipado' : 'Contraentrega';
   const items = limpio(p.items, 600);
   const unidades = Math.max(0, Math.min(99, parseInt(p.unidades, 10) || 0));
@@ -66,14 +68,14 @@ function guardarPedido(p) {
   if (!codigo || !nombre || !items) return responder('invalido');
 
   const despacho = proximoDespacho(new Date());
-  const hoja = hojaCon('Pedidos', ['Fecha', 'Código', 'Cliente', 'Celular', 'Correo', 'Dirección', 'Barrio', 'Indicaciones', 'Ciudad', 'Departamento', 'Pago', 'Prendas', 'Unidades', 'Subtotal web', 'Canal', 'Estado', 'Despachar el', 'Guía transportadora', 'Notas']);
-  hoja.appendRow([new Date(), codigo, nombre, "'" + celular, correo, direccion, barrio, indicaciones, ciudad, depto, pago, items, unidades, total || '', 'Web', ESTADOS[0], despacho, '', '']);
+  const hoja = hojaCon('Pedidos', ['Fecha', 'Código', 'Cliente', 'Celular', 'Correo', 'Entrega', 'Cédula', 'Oficina', 'Dirección', 'Barrio', 'Indicaciones', 'Ciudad', 'Departamento', 'Pago', 'Prendas', 'Unidades', 'Subtotal web', 'Canal', 'Estado', 'Despachar el', 'Guía transportadora', 'Notas']);
+  hoja.appendRow([new Date(), codigo, nombre, "'" + celular, correo, entrega, cedula ? "'" + cedula : '', oficina, direccion, barrio, indicaciones, ciudad, depto, pago, items, unidades, total || '', 'Web', ESTADOS[0], despacho, '', '']);
   const fila = hoja.getLastRow();
-  hoja.getRange(fila, 16).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(ESTADOS, true).build());
-  hoja.getRange(fila, 14).setNumberFormat('$#,##0');
-  hoja.getRange(fila, 17).setNumberFormat('dd/mm/yyyy');
+  hoja.getRange(fila, 19).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(ESTADOS, true).build());
+  hoja.getRange(fila, 17).setNumberFormat('$#,##0');
+  hoja.getRange(fila, 20).setNumberFormat('dd/mm/yyyy');
 
-  agregarAlCalendar(despacho, `• ${codigo} · ${nombre} · ${celular} · ${pago}\n   ${direccion}, ${barrio}${indicaciones ? ' (' + indicaciones + ')' : ''} · ${ciudad}, ${depto}\n   ${items}${total ? ' · $' + total.toLocaleString('es-CO') : ''}`);
+  agregarAlCalendar(despacho, `• ${codigo} · ${nombre} · ${celular} · ${pago}\n   ${entrega === 'Oficina' ? 'Recoge en oficina' + (oficina ? ' ' + oficina : '') + ' · CC ' + cedula : direccion + ', ' + barrio + (indicaciones ? ' (' + indicaciones + ')' : '')} · ${ciudad}, ${depto}\n   ${items}${total ? ' · $' + total.toLocaleString('es-CO') : ''}`);
   return responder('ok');
 }
 

@@ -261,7 +261,12 @@
   .drawer__foot .btn{width:100%}
   .order{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .order input,.order select{font:inherit;font-size:13px;padding:11px 12px;border:1px solid var(--line);background:var(--white);border-radius:0;min-width:0}
-  .order input[name=nombre],.order input[name=direccion],.order input[name=indicaciones]{grid-column:1/-1}
+  .order input[name=nombre],.order input[name=direccion],.order input[name=indicaciones],.order input[name=oficina]{grid-column:1/-1}
+  .order__tabs{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line)}
+  .order__tabs input{position:absolute;opacity:0;pointer-events:none}
+  .order__tabs span{display:block;text-align:center;font-size:12px;letter-spacing:.06em;padding:10px 6px;cursor:pointer}
+  .order__tabs input:checked+span{background:var(--black,#111);color:#fff}
+  .order__tabs input:focus-visible+span{outline:2px solid #111;outline-offset:-4px}
   .drawer__foot{max-height:62vh;overflow:auto}
   .order p,.order .btn{grid-column:1/-1}
   .order p{margin:4px 0 6px}
@@ -612,9 +617,15 @@
       <input name="correo" type="email" required maxlength="120" placeholder="Correo" autocomplete="email">
       <input name="ciudad" type="text" required maxlength="60" placeholder="Ciudad" autocomplete="address-level2">
       <input name="depto" type="text" required maxlength="40" placeholder="Departamento" autocomplete="address-level1">
-      <input name="direccion" type="text" required maxlength="120" placeholder="Dirección (calle, carrera, número)" autocomplete="address-line1">
-      <input name="barrio" type="text" required maxlength="60" placeholder="Barrio" autocomplete="address-level3">
-      <input name="indicaciones" type="text" maxlength="160" placeholder="Apto, torre o punto de referencia (opcional)" autocomplete="address-line2">
+      <div class="order__tabs" role="radiogroup" aria-label="Tipo de entrega">
+        <label><input type="radio" name="entrega" value="Domicilio" checked><span>A domicilio</span></label>
+        <label><input type="radio" name="entrega" value="Oficina"><span>Recoger en oficina</span></label>
+      </div>
+      <input name="direccion" data-entrega="Domicilio" type="text" required maxlength="120" placeholder="Dirección (calle, carrera, número)" autocomplete="address-line1">
+      <input name="barrio" data-entrega="Domicilio" type="text" required maxlength="60" placeholder="Barrio" autocomplete="address-level3">
+      <input name="indicaciones" data-entrega="Domicilio" type="text" maxlength="160" placeholder="Apto, torre o punto de referencia (opcional)" autocomplete="address-line2">
+      <input name="cedula" data-entrega="Oficina" type="text" inputmode="numeric" pattern="[0-9]{5,12}" maxlength="12" placeholder="Cédula (para reclamar)" title="Solo números" hidden disabled>
+      <input name="oficina" data-entrega="Oficina" type="text" maxlength="120" placeholder="Oficina o sede de la transportadora (opcional)" hidden disabled>
       <select name="pago" aria-label="Forma de pago">
         <option value="Contraentrega">Contraentrega</option>
         <option value="Anticipado">Pago anticipado</option>
@@ -1179,6 +1190,15 @@ $('#cartBtn').onclick = openCart;
 $('#closeCart').onclick = closeCart;
 $('#overlay').onclick = closeCart;
 
+$('#orderForm').addEventListener('change', e => {
+  if(e.target.name !== 'entrega') return;
+  const modo = e.target.value;
+  $('#orderForm').querySelectorAll('[data-entrega]').forEach(el => {
+    const on = el.dataset.entrega === modo;
+    el.hidden = !on; el.disabled = !on;
+    if(['direccion','barrio','cedula'].includes(el.name)) el.required = on;
+  });
+});
 $('#orderForm').onsubmit = e => {
   e.preventDefault();
   if(!cart.length){ toast('Agrega al menos una prenda'); return; }
@@ -1186,21 +1206,24 @@ $('#orderForm').onsubmit = e => {
   if(f.web.value) return;
   const v = k => f[k].value.trim();
   const nombre = v('nombre'), celular = v('celular'), correo = v('correo'), ciudad = v('ciudad'), depto = v('depto'),
-        direccion = v('direccion'), barrio = v('barrio'), indicaciones = v('indicaciones'), pago = f.pago.value;
+        direccion = v('direccion'), barrio = v('barrio'), indicaciones = v('indicaciones'), pago = f.pago.value,
+        entrega = f.entrega.value, cedula = v('cedula'), oficina = v('oficina');
   const codigo = 'LHS-' + Date.now().toString(36).slice(-5).toUpperCase();
   const lines = cart.map(l => `• ${byId(l.id).name} — Talla ${l.size} x${l.qty}${byId(l.id).price ? ' · ' + fmt(byId(l.id).price * l.qty) : ''}`).join('\n');
   const total = cart.reduce((a,l) => a + (byId(l.id).price || 0) * l.qty, 0);
   const sinPrecio = cart.some(l => !byId(l.id).price);
   const msg = `Hola LA HEINE STORE, quiero hacer este pedido (${codigo}):\n${lines}\n` +
     (total ? `\nSubtotal: ${fmt(total)}${sinPrecio ? ' + prendas por cotizar' : ''}` : '') +
-    `\n\n*Datos de envío*\nNombre: ${nombre}\nCelular: ${celular}\nCorreo: ${correo}\nDirección: ${direccion}\nBarrio: ${barrio}` +
-    (indicaciones ? `\nIndicaciones: ${indicaciones}` : '') +
+    `\n\n*Datos de envío*\nNombre: ${nombre}\nCelular: ${celular}\nCorreo: ${correo}` +
+    (entrega === 'Oficina'
+      ? `\nEntrega: Recoger en oficina de la transportadora\nCédula: ${cedula}` + (oficina ? `\nOficina: ${oficina}` : '')
+      : `\nEntrega: A domicilio\nDirección: ${direccion}\nBarrio: ${barrio}` + (indicaciones ? `\nIndicaciones: ${indicaciones}` : '')) +
     `\nCiudad: ${ciudad}, ${depto}\nPago: ${pago}\n\n¿Me confirman disponibilidad y total con envío?`;
   window.open(`https://wa.me/${WA}?text=${encodeURIComponent(msg)}`, '_blank');
   if(SHEET_URL){
     const items = cart.map(l => `${byId(l.id).name} T${l.size} x${l.qty}`).join(', ');
     const unidades = cart.reduce((a,l) => a + l.qty, 0);
-    fetch(SHEET_URL, {method:'POST', mode:'no-cors', keepalive:true, body:new URLSearchParams({tipo:'pedido', codigo, nombre, celular, correo, ciudad, depto, direccion, barrio, indicaciones, pago, items, unidades, total})}).catch(() => {});
+    fetch(SHEET_URL, {method:'POST', mode:'no-cors', keepalive:true, body:new URLSearchParams({tipo:'pedido', codigo, nombre, celular, correo, ciudad, depto, entrega, cedula, oficina, direccion, barrio, indicaciones, pago, items, unidades, total})}).catch(() => {});
   }
 };
 
